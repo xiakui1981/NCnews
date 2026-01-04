@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>日本本土涉华新闻（每小时更新）</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;max-width:980px;margin:24px auto;padding:0 16px;line-height:1.6}
+    header{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+    .muted{color:#666}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    select,input{padding:8px 10px;border:1px solid #ddd;border-radius:10px;font-size:14px}
+    .item{padding:14px 0;border-bottom:1px solid #eee}
+    .zh{font-size:18px;font-weight:700}
+    .jp{color:#444;margin-top:6px}
+    .meta{color:#666;font-size:13px;margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+    .tag{font-size:12px;border:1px solid #ddd;border-radius:999px;padding:2px 8px}
+    a{color:inherit}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="margin:0">日本本土涉华新闻</h1>
+      <div class="muted">每小时更新 · 仅展示标题/来源链接（点击跳转原文）</div>
+    </div>
+    <div class="controls">
+      <select id="topic">
+        <option value="">全部话题</option>
+        <option value="政治外交">政治外交</option>
+        <option value="经济产业">经济产业</option>
+        <option value="科技">科技</option>
+        <option value="社会治安">社会治安</option>
+        <option value="其他">其他</option>
+      </select>
+      <input id="q" placeholder="搜索关键词（中/日都行）" />
+    </div>
+  </header>
+
+  <div id="status" class="muted" style="margin-top:14px">加载中…</div>
+  <div id="list"></div>
+
+  <script>
+    let allItems = [];
+
+    async function main(){
+      const res = await fetch('./data/news.json?_=' + Date.now());
+      const data = await res.json();
+      allItems = data.items || [];
+      render();
+      document.getElementById('status').textContent = `已加载 ${allItems.length} 条 · 最近抓取：${data.generated_at || ''}`;
+    }
+
+    function render(){
+      const topic = document.getElementById('topic').value;
+      const q = (document.getElementById('q').value || '').trim().toLowerCase();
+
+      const items = allItems.filter(x => {
+        if(topic && (x.topic || '其他') !== topic) return false;
+        if(!q) return true;
+        const hay = ((x.title_zh||'') + ' ' + (x.title_ja||'') + ' ' + (x.source||'')).toLowerCase();
+        return hay.includes(q);
+      });
+
+      const el = document.getElementById('list');
+      el.innerHTML = '';
+      for(const x of items){
+        const div = document.createElement('div');
+        div.className = 'item';
+        div.innerHTML = `
+          <div class="zh"><a href="${x.link}" target="_blank" rel="noopener">${escapeHtml(x.title_zh || x.title_ja)}</a></div>
+          <div class="jp">${escapeHtml(x.title_ja)}</div>
+          <div class="meta">
+            <span class="tag">${escapeHtml(x.topic || '其他')}</span>
+            <span>${escapeHtml(x.source || '未知来源')}</span>
+            <span>${escapeHtml(x.published || '')}</span>
+          </div>
+        `;
+        el.appendChild(div);
+      }
+    }
+
+    function escapeHtml(s){
+      return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    document.getElementById('topic').addEventListener('change', render);
+    document.getElementById('q').addEventListener('input', render);
+
+    main();
+  </script>
+</body>
+</html>
